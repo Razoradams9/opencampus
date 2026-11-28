@@ -103,3 +103,10 @@ class AnnouncementAudience(str, enum.Enum):
     course = "course"
     subject = "subject"
     subject_students = "subject_students"
+
+
+class MembershipEventKind(str, enum.Enum):
+    joined = "joined"
+    role_changed = "role_changed"
+    suspended = "suspended"
+    reactivated = "reactivated"

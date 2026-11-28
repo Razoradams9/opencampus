@@ -1,6 +1,7 @@
 import { NotFound } from "../../components/StatusScreens";
 import type { ActiveInstitution } from "../../lib/auth/types";
 import { AdminLayout } from "./AdminLayout";
+import { AdminMembers } from "./AdminMembers";
 import { AdminOverview } from "./AdminOverview";
 import { AdminSettings } from "./AdminSettings";
 
@@ -9,6 +10,7 @@ export function AdminPage({ institution, pathname }: { institution: ActiveInstit
   let view;
   if (pathname === "/admin") view = <AdminOverview />;
   else if (pathname === "/admin/settings") view = <AdminSettings />;
+  else if (pathname === "/admin/members") view = <AdminMembers />;
   else view = <NotFound />;
   return (
     <AdminLayout institution={institution} pathname={pathname}>

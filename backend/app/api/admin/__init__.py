@@ -7,7 +7,8 @@ faculty and platform admins without a membership get 403.
 
 from fastapi import APIRouter
 
-from app.api.admin import institution
+from app.api.admin import institution, members
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 router.include_router(institution.router)
+router.include_router(members.router)

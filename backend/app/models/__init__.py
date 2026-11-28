@@ -3,9 +3,10 @@ from app.models.auth_session import AuthSession, RefreshToken
 from app.models.course import Course, Subject
 from app.models.coursework import Assignment, Submission, SubmissionGrade
 from app.models.enrolment import Enrolment
-from app.models.enums import AcademicStatus, AnnouncementAudience, AnnouncementPriority, AssignmentStatus, DegreeLevel, EnrolmentStatus, LatePolicy, PublicationStatus, ResourceType, SessionStatus, InstitutionStatus, MembershipRole, MembershipStatus
+from app.models.enums import AcademicStatus, AnnouncementAudience, AnnouncementPriority, AssignmentStatus, DegreeLevel, EnrolmentStatus, LatePolicy, MembershipEventKind, PublicationStatus, ResourceType, SessionStatus, InstitutionStatus, MembershipRole, MembershipStatus
 from app.models.institution import Institution
 from app.models.membership import Membership
+from app.models.membership_admin import Invitation, MembershipEvent
 from app.models.password_reset import PasswordResetToken
 from app.models.rate_limit import RateLimitBucket
 from app.models.resource import LearningResource
@@ -13,6 +14,9 @@ from app.models.timetable import ClassSession, FacultyAssignment, Room
 from app.models.user import User
 
 __all__ = [
+    "Invitation",
+    "MembershipEvent",
+    "MembershipEventKind",
     "Announcement",
     "AnnouncementAudience",
     "AnnouncementPriority",

@@ -11,6 +11,7 @@ import { AdminPage } from "./pages/admin/AdminPage";
 import { AnnouncementsPage } from "./pages/AnnouncementsPage";
 import { CourseworkPage } from "./pages/CourseworkPage";
 import { Dashboard } from "./pages/Dashboard";
+import { InvitePage } from "./pages/InvitePage";
 import { LearningPage } from "./pages/LearningPage";
 import { LoginPage } from "./pages/LoginPage";
 import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
@@ -26,6 +27,7 @@ const APP_ROUTES = new Set(["/", "/academics", "/timetable", "/learning", "/assi
 const OPEN_ROUTES: Record<string, ComponentType> = {
   "/forgot-password": ForgotPasswordPage,
   "/reset-password": ResetPasswordPage,
+  "/invite": InvitePage,
 };
 
 function Redirect({ to }: { to: string }) {

@@ -21,11 +21,13 @@ from app.core.security import (
     verify_password,
 )
 from app.db.session import set_db_context
+from app.services.admin import history
 from app.models import (
     AuthSession,
     Institution,
     InstitutionStatus,
     Membership,
+    MembershipEventKind,
     MembershipRole,
     MembershipStatus,
     RefreshToken,
@@ -141,8 +143,11 @@ def register(db: Session, settings: Settings, data: RegisterRequest, user_agent:
     # Public registration always yields a student membership; the role is not
     # an input. The insert is checked by RLS against this tenant context.
     set_db_context(db, tenant_id=institution.id, user_id=user.id)
-    db.add(Membership(institution_id=institution.id, user_id=user.id, role=MembershipRole.student))
+    membership = Membership(institution_id=institution.id, user_id=user.id, role=MembershipRole.student)
+    db.add(membership)
     db.flush()
+    history.record(db, institution_id=institution.id, membership_id=membership.id, kind=MembershipEventKind.joined,
+                   via="registration", actor_user_id=user.id, to_role=MembershipRole.student)
 
     tokens = _start_session(db, settings, user, institution.id, user_agent)
     db.commit()

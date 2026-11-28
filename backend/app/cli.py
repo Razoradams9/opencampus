@@ -47,7 +47,14 @@ def _ensure_membership(db: Session, user: User, institution: Institution, role: 
         select(Membership).where(Membership.institution_id == institution.id, Membership.user_id == user.id)
     )
     if membership is None:
-        db.add(Membership(institution_id=institution.id, user_id=user.id, role=role, status=MembershipStatus.active))
+        membership = Membership(institution_id=institution.id, user_id=user.id, role=role, status=MembershipStatus.active)
+        db.add(membership)
+        db.flush()
+        from app.models import MembershipEventKind
+        from app.services.admin import history
+
+        history.record(db, institution_id=institution.id, membership_id=membership.id, kind=MembershipEventKind.joined,
+                       via="cli", actor_user_id=None, to_role=role)
         db.flush()
     set_db_context(db)
 

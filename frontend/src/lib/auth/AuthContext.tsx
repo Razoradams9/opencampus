@@ -12,6 +12,8 @@ interface AuthContextValue {
   register: (input: RegisterInput) => Promise<void>;
   logout: () => Promise<void>;
   switchInstitution: (institutionId: string) => Promise<void>;
+  /** Create an account from an invitation and sign in (M5.2). */
+  registerWithInvitation: (token: string, fullName: string, password: string) => Promise<void>;
   /** Drop local auth state after the server revoked the session (e.g. password reset). */
   forgetSession: () => void;
 }
@@ -72,6 +74,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       },
       forgetSession: signOutLocally,
+      registerWithInvitation: async (token, fullName, password) => {
+        accept(
+          await apiRequest<TokenResponse>("/api/invitations/register", {
+            method: "POST",
+            body: { token, full_name: fullName, password },
+          }),
+        );
+      },
       switchInstitution: async (institutionId) => {
         try {
           setMe(await authRequest<Me>("/api/auth/switch-institution", { method: "POST", body: { institution_id: institutionId } }));

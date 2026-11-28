@@ -37,3 +37,80 @@ The overview is computed on each request from the active institution's rows
   in the last 7 days.
 - **Lists:** the next 6 deadlines, with submitted vs actively enrolled
   students; the 5 most recent published announcements.
+
+## M5.2 Users and memberships
+
+`0011_membership_administration` adds two tenant-owned tables (RLS enabled
+and forced, tenant policies, no DELETE):
+
+- **`membership_events`** — append-only (runtime role: `SELECT, INSERT`)
+  history: `joined` (via registration, invitation, platform or CLI),
+  `role_changed`, `suspended`, `reactivated`, with the acting user. Recorded
+  by every path that creates or changes a membership, including the existing
+  `PATCH /api/institution/members/{id}`. Earlier changes were not recorded.
+- **`invitations`** — `email`, `role` (DB check: `student` or `faculty`
+  only), `token_hash` (SHA-256, unique), `created_by_membership_id`,
+  `expires_at` (7 days), `accepted_at` + `accepted_membership_id`,
+  `revoked_at`. One pending invitation per email per institution
+  (partial unique index).
+
+### Endpoints
+
+| Method | Path | Access |
+| ------ | ---- | ------ |
+| GET | `/api/admin/members?q=&role=&status=&limit=&offset=` | college admin |
+| GET | `/api/admin/members/{id}` | detail: enrolments, teaching, history |
+| PATCH | `/api/admin/members/{id}` `{role: student\|faculty, status}` | college admin |
+| GET | `/api/admin/invitations?status=pending\|accepted\|revoked\|expired` | college admin |
+| POST | `/api/admin/invitations` `{email, role}` | returns `accept_url` once + `delivery` |
+| POST | `/api/admin/invitations/{id}/revoke` | pending/expired only |
+| POST | `/api/invitations/lookup` `{token}` | public: institution, role, email, status |
+| POST | `/api/invitations/accept` `{token}` | signed in, email must match |
+| POST | `/api/invitations/register` `{token, full_name, password}` | public, rate-limited like registration |
+| PATCH | `/api/platform/institutions/{slug}/members/{id}` `{role, status}` | platform admin; may grant/remove college_admin |
+
+### Rules
+
+- Admins move members between student and faculty and suspend/reactivate
+  them. They cannot change themselves or another college admin, and cannot
+  grant `college_admin` (platform-only, unchanged from M2). No API sets
+  `is_platform_admin` (CLI only); unknown fields are rejected (422).
+- **Last admin:** the platform endpoint refuses to demote or suspend the
+  last active college admin (`409 last_admin`), under row locks so two
+  concurrent demotions cannot both pass. College admins cannot reach that
+  state at all (they cannot modify admins or themselves).
+- Suspension and role changes apply on the member's **next request**:
+  `get_tenant` re-reads the membership on every call.
+- No user is ever deleted; memberships are suspended, not removed.
+- **Adding existing users** goes through an invitation they accept while
+  signed in. Admins cannot attach accounts directly: that would add people
+  without consent and reveal which emails are registered.
+
+### Invitation security
+
+- Token: 256 bits from the OS CSPRNG; only the SHA-256 hash is stored and
+  it is never returned. The link carries the token in the URL **fragment**
+  (`/invite#token=…`), so it does not reach server logs; API calls send it
+  in the body.
+- Single use: acceptance locks the row and sets `accepted_at` in the same
+  transaction that creates the membership. Expired, used and revoked
+  invitations answer `410`.
+- Accepting requires the signed-in account's email to equal the invited
+  email (`403 invitation_email_mismatch`). Registering through an invitation
+  uses the invited email (it is not an input); if an account already exists
+  the invitee must sign in.
+- The membership is always created in the invitation's own institution.
+  Token lookups run outside any tenant through one extra RLS policy that
+  matches `token_hash` against a transaction-local setting
+  (`app.invitation_token`), so a lookup can see exactly one row.
+- A suspended member is not reactivated by accepting an invitation.
+
+### Email delivery
+
+Invitations are sent through the existing email service. With
+`OPENCAMPUS_EMAIL_MODE=dev_file` (the development default) the message is
+**saved to a local folder, not delivered**; the API reports
+`delivery: "dev_file"` and the admin UI says plainly that nothing was sent
+and shows the link to share. With `smtp`, the message is handed to the
+configured mail server (`delivery: "smtp"`); delivery is best-effort and
+failures are logged.

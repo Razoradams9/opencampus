@@ -12,6 +12,7 @@ export interface AdminSection {
 /** Sections of the administration area; added module by module. */
 export const ADMIN_SECTIONS: AdminSection[] = [
   { to: "/admin", label: "Overview" },
+  { to: "/admin/members", label: "Members" },
   { to: "/admin/settings", label: "Settings" },
 ];
 

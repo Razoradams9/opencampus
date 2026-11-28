@@ -13,7 +13,8 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import ApiError, forbidden
 from app.db.session import set_db_context
-from app.models import Institution, Membership, MembershipRole, MembershipStatus, User
+from app.models import Institution, Membership, MembershipEventKind, MembershipRole, MembershipStatus, User
+from app.services.admin import history
 from app.schemas.institution import InstitutionCreate, InstitutionUpdate, MemberOut, MemberUpdate
 
 
@@ -52,7 +53,7 @@ def update(db: Session, slug: str, data: InstitutionUpdate) -> Institution:
     return institution
 
 
-def provision_college_admin(db: Session, slug: str, email: str) -> Membership:
+def provision_college_admin(db: Session, slug: str, email: str, actor_user_id: uuid.UUID | None = None) -> Membership:
     """Platform-admin operation. The tenant context is set to the *target*
     institution only after the caller's platform role has been verified."""
     institution = get_by_slug(db, slug)
@@ -64,11 +65,18 @@ def provision_college_admin(db: Session, slug: str, email: str) -> Membership:
     membership = db.scalar(
         select(Membership).where(Membership.institution_id == institution.id, Membership.user_id == user.id)
     )
-    if membership is None:
-        membership = Membership(institution_id=institution.id, user_id=user.id)
+    created = membership is None
+    if created:
+        membership = Membership(institution_id=institution.id, user_id=user.id, role=MembershipRole.college_admin)
         db.add(membership)
-    membership.role = MembershipRole.college_admin
-    membership.status = MembershipStatus.active
+        db.flush()
+        history.record(db, institution_id=institution.id, membership_id=membership.id, kind=MembershipEventKind.joined,
+                       via="platform", actor_user_id=actor_user_id, to_role=MembershipRole.college_admin)
+    else:
+        before_role, before_status = membership.role, membership.status
+        membership.role = MembershipRole.college_admin
+        membership.status = MembershipStatus.active
+        history.changes(db, membership, before_role=before_role, before_status=before_status, via="platform", actor_user_id=actor_user_id)
     db.commit()
     return membership
 
@@ -101,10 +109,12 @@ def update_member(
     if membership.role == MembershipRole.college_admin:
         raise forbidden("cannot_modify_admin", "College administrators are managed by platform administrators")
 
+    before_role, before_status = membership.role, membership.status
     if data.role is not None:
         membership.role = MembershipRole(data.role)
     if data.status is not None:
         membership.status = data.status
+    history.changes(db, membership, before_role=before_role, before_status=before_status, via="admin", actor_user_id=actor_user_id)
     db.commit()
     user = db.get(User, membership.user_id)
     assert user is not None
