@@ -5,6 +5,7 @@ import {
   Home,
   Library,
   Megaphone,
+  ShieldCheck,
   LogOut,
   X,
 } from "lucide-react";
@@ -32,6 +33,9 @@ const PAGES: PageItem[] = [
   { label: "Assignments", icon: ClipboardList, to: "/assignments" },
   { label: "Announcements", icon: Megaphone, to: "/announcements" },
 ];
+
+// Only offered to college admins (the backend enforces it regardless).
+const ADMIN_PAGE: PageItem = { label: "Administration", icon: ShieldCheck, to: "/admin" };
 
 // Shown as a brief preview of what is coming.
 const UPCOMING: NavItem[] = [];
@@ -90,8 +94,8 @@ export function Sidebar({ open, onClose, me, pathname, onSwitchInstitution, onLo
 
         <nav aria-label="Primary" className="flex-1 overflow-y-auto px-3 pt-5 pb-4">
           <ul className="space-y-1">
-            {PAGES.map(({ label, icon: Icon, to }) => {
-              const current = pathname === to;
+            {[...PAGES, ...(me.active_institution?.role === "college_admin" ? [ADMIN_PAGE] : [])].map(({ label, icon: Icon, to }) => {
+              const current = to === "/admin" ? pathname === "/admin" || pathname.startsWith("/admin/") : pathname === to;
               return (
                 <li key={to}>
                   <Link

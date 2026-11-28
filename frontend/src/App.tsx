@@ -7,6 +7,7 @@ import type { Me } from "./lib/auth/types";
 import { navigate, useLocation } from "./lib/router";
 import { useBackendHealth } from "./lib/useBackendHealth";
 import { AcademicsPage } from "./pages/AcademicsPage";
+import { AdminPage } from "./pages/admin/AdminPage";
 import { AnnouncementsPage } from "./pages/AnnouncementsPage";
 import { CourseworkPage } from "./pages/CourseworkPage";
 import { Dashboard } from "./pages/Dashboard";
@@ -40,10 +41,12 @@ function AuthenticatedApp({ me, pathname }: { me: Me; pathname: string }) {
 
   const institution = me.active_institution;
   let page;
-  if (!APP_ROUTES.has(pathname)) page = <NotFound />;
+  const isAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
+  if (!APP_ROUTES.has(pathname) && !isAdmin) page = <NotFound />;
   else if (!institution) page = <NoInstitution me={me} />;
   // key: remount on tenant switch so local state never crosses institutions.
   else if (pathname === "/academics") page = <AcademicsPage key={institution.id} institution={institution} />;
+  else if (isAdmin) page = <AdminPage key={institution.id} institution={institution} pathname={pathname} />;
   else if (pathname === "/announcements") page = <AnnouncementsPage key={institution.id} institution={institution} />;
   else if (pathname === "/assignments") page = <CourseworkPage key={institution.id} institution={institution} />;
   else if (pathname === "/learning") page = <LearningPage key={institution.id} institution={institution} />;
