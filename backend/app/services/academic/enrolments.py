@@ -47,6 +47,7 @@ class EnrolmentFilters:
     student_membership_id: uuid.UUID | None = None
     status: EnrolmentStatus | None = None
     academic_year: str | None = None
+    academic_period: str | None = None
 
 
 def _base(institution_id: uuid.UUID) -> Select:
@@ -111,6 +112,8 @@ def _apply_filters(query: Select, filters: EnrolmentFilters) -> Select:
         query = query.where(Enrolment.status == filters.status)
     if filters.academic_year is not None:
         query = query.where(Enrolment.academic_year == filters.academic_year)
+    if filters.academic_period is not None:
+        query = query.where(Enrolment.academic_period == " ".join(filters.academic_period.split()))
     return query
 
 

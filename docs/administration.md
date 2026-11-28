@@ -114,3 +114,33 @@ Invitations are sent through the existing email service. With
 and shows the link to share. With `smtp`, the message is handed to the
 configured mail server (`delivery: "smtp"`); delivery is best-effort and
 failures are logged.
+
+## M5.3 Academic administration
+
+No new tables: the screens use the existing academic API (`docs/academic.md`),
+which already enforces every rule (college admin role, tenant scoping,
+composite FKs, semester/credit checks, enrolment transitions, faculty
+eligibility, GiST overlap constraints). One backend addition: enrolments can
+be filtered by `academic_period` (whitespace-normalised).
+
+| Section | What admins do | API used |
+| ------- | -------------- | -------- |
+| Courses & Subjects (`/admin/courses`) | create/edit/archive/restore courses; add/edit/archive subjects; course structure as a semester spine with credit totals | `/api/academic/courses…`, `/subjects…` |
+| Enrolments (`/admin/enrolments`) | filter by course, year, period, status; enrol active students; change status (allowed transitions only; final states confirmed); one student's history (`?student=`) | `/api/academic/enrolments…`, `/api/admin/members?role=student` |
+| Faculty Assignments (`/admin/faculty`) | assign active faculty to subjects (course derived from subject); end assignments; responsibilities grouped by teacher with credit load | `/api/academic/faculty-assignments…` |
+| Timetable (`/admin/timetable`) | weekly institution view filtered by course, faculty, room and week; schedule, edit, cancel sessions; rooms | `/api/academic/timetable…`, `/rooms` |
+
+Session times are entered in the institution's timezone and converted to
+UTC in the browser (`zonedToUtc`, DST-safe). When the server rejects a
+booking (`room_conflict` / `faculty_conflict`), the view jumps to that week
+and highlights the clashing sessions; the form keeps its values.
+
+## Limitations
+
+- No logo/branding upload (no file storage provider).
+- Invitation emails are only delivered when SMTP is configured.
+- Membership history starts with M5.2; earlier changes were not recorded.
+- College admins cannot appoint or remove other college admins (platform
+  operators do, via the API; there is no platform UI yet).
+- Course/subject codes cannot be reused after archiving (unique per
+  institution / course, archived rows included).

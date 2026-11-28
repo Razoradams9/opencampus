@@ -13,6 +13,10 @@ export interface AdminSection {
 export const ADMIN_SECTIONS: AdminSection[] = [
   { to: "/admin", label: "Overview" },
   { to: "/admin/members", label: "Members" },
+  { to: "/admin/courses", label: "Courses & Subjects" },
+  { to: "/admin/enrolments", label: "Enrolments" },
+  { to: "/admin/faculty", label: "Faculty Assignments" },
+  { to: "/admin/timetable", label: "Timetable" },
   { to: "/admin/settings", label: "Settings" },
 ];
 

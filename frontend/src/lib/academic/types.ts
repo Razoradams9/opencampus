@@ -13,6 +13,7 @@ export interface Course {
   degree_level: DegreeLevel;
   duration_semesters: number;
   status: RecordStatus;
+  updated_at: string;
 }
 
 export interface CourseRef {
@@ -76,6 +77,7 @@ export interface ClassSession {
   subject: SubjectRef;
   faculty: TeacherRef;
   room: { id: string; name: string; building: string } | null;
+  faculty_assignment_id: string;
   academic_year: string;
   academic_period: string;
 }

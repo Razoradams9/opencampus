@@ -25,8 +25,9 @@ def list_enrolments(
     student_membership_id: uuid.UUID | None = None,
     status: EnrolmentStatus | None = None,
     academic_year: str | None = None,
+    academic_period: str | None = None,
 ):
-    filters = service.EnrolmentFilters(course_id, student_membership_id, status, academic_year)
+    filters = service.EnrolmentFilters(course_id, student_membership_id, status, academic_year, academic_period)
     return service.list_enrolments(db, tenant, filters, limit=page.limit, offset=page.offset)
 
 
