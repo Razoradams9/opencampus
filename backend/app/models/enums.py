@@ -130,3 +130,16 @@ class CommunityStatus(str, enum.Enum):
     active = "active"
     locked = "locked"
     archived = "archived"
+
+
+class NotificationKind(str, enum.Enum):
+    announcement_published = "announcement_published"
+    assignment_published = "assignment_published"
+    assignment_due_soon = "assignment_due_soon"
+    submission_received = "submission_received"
+    submission_graded = "submission_graded"
+    session_changed = "session_changed"
+    session_cancelled = "session_cancelled"
+    community_thread = "community_thread"
+    community_reply = "community_reply"
+    membership_changed = "membership_changed"

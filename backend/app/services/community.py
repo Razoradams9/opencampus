@@ -33,6 +33,7 @@ from app.models import (
     DiscussionThread,
     Membership,
     MembershipRole,
+    NotificationKind,
     Subject,
     User,
 )
@@ -48,6 +49,7 @@ from app.schemas.community import (
     ThreadOut,
     ThreadUpdate,
 )
+from app.notifications.events import emit
 from app.services.academic import access
 from app.services.academic.common import conflict, not_found
 from app.services.rate_limit import get_rate_limiter
@@ -251,6 +253,8 @@ def create_thread(db: Session, settings: Settings, tenant: TenantContext, commun
     t = DiscussionThread(institution_id=tenant.institution_id, community_id=c.id, author_membership_id=tenant.membership.id, title=title, body=body)
     db.add(t)
     db.flush()
+    if tenant.role != MembershipRole.student:  # staff-started discussions are announced to members
+        emit(db, tenant.institution_id, NotificationKind.community_thread, t.id, actor_user_id=tenant.user.id)
     db.commit()
     return get_thread(db, tenant, t.id)
 
@@ -339,6 +343,7 @@ def create_reply(db: Session, settings: Settings, tenant: TenantContext, thread_
     db.add(r)
     t.last_activity_at = func.now()
     db.flush()
+    emit(db, tenant.institution_id, NotificationKind.community_reply, r.id, actor_user_id=tenant.user.id)
     db.commit()
     return _reply_out(r, _authors(db, tenant.institution_id, {r.author_membership_id})[r.author_membership_id], tenant.membership.id)
 

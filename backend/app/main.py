@@ -1,14 +1,31 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import academic, admin, ai, auth, community, health, institutions, invitations, platform
+from app.api import academic, admin, ai, auth, community, notifications, health, institutions, invitations, platform
 from app.core.config import get_settings
 from app.core.errors import ApiError, api_error_handler
 
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Start the notification sweeper (retries + deadline reminders)."""
+    settings = get_settings()
+    sweeper = None
+    if settings.notifications_sweep_seconds > 0:
+        from app.notifications.sweeper import Sweeper
+
+        sweeper = Sweeper(settings.notifications_sweep_seconds)
+        sweeper.start()
+    yield
+    if sweeper:
+        sweeper.stop()
+
+
 def create_app() -> FastAPI:
     settings = get_settings()  # fails fast if required configuration is missing
-    app = FastAPI(title=settings.app_name, version=settings.version)
+    app = FastAPI(title=settings.app_name, version=settings.version, lifespan=lifespan)
 
     # Only needed when the UI is served from a different origin than the API.
     # In development the Vite proxy makes them same-origin.
@@ -30,6 +47,7 @@ def create_app() -> FastAPI:
     app.include_router(admin.router, prefix="/api")
     app.include_router(ai.router, prefix="/api")
     app.include_router(community.router, prefix="/api")
+    app.include_router(notifications.router, prefix="/api")
     app.include_router(invitations.router, prefix="/api")
     return app
 

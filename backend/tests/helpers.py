@@ -85,6 +85,12 @@ class Actor:
     def patch(self, path: str, json=None, **kwargs):
         return self.client.patch(path, json=json, headers=self.headers, **kwargs)
 
+    def put(self, path: str, json=None, **kwargs):
+        return self.client.put(path, json=json, headers=self.headers, **kwargs)
+
+    def delete(self, path: str, **kwargs):
+        return self.client.delete(path, headers=self.headers, **kwargs)
+
 
 _DEVICE = iter(range(1, 1_000_000))
 

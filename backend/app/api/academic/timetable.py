@@ -139,9 +139,9 @@ def get_session(session_id: uuid.UUID, tenant: CurrentTenant, db: DbSession):
 
 @router.patch("/timetable/sessions/{session_id}", response_model=SessionOut)
 def update_session(session_id: uuid.UUID, body: SessionUpdate, tenant: CollegeAdmin, db: DbSession):
-    return service.update_session(db, tenant.institution_id, session_id, body)
+    return service.update_session(db, tenant.institution_id, session_id, body, tenant.user.id)
 
 
 @router.post("/timetable/sessions/{session_id}/cancel", response_model=SessionOut)
 def cancel_session(session_id: uuid.UUID, tenant: CollegeAdmin, db: DbSession):
-    return service.cancel_session(db, tenant.institution_id, session_id)
+    return service.cancel_session(db, tenant.institution_id, session_id, tenant.user.id)

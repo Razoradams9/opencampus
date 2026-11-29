@@ -32,6 +32,7 @@ from app.models import (
     Course,
     Membership,
     MembershipRole,
+    NotificationKind,
     PublicationStatus,
     Subject,
     User,
@@ -45,6 +46,7 @@ from app.schemas.academic import (
     TeacherRef,
     check_audience,
 )
+from app.notifications.events import emit
 from app.services.academic import access
 from app.services.academic.common import conflict, not_found
 
@@ -250,6 +252,7 @@ def set_status(db: Session, tenant: TenantContext, announcement_id: uuid.UUID, s
             # Publishing re-checks the audience: the author may have lost the grant.
             _resolve_target(db, tenant, announcement.audience, announcement.course_id, announcement.subject_id)
             announcement.published_at = now
+            emit(db, tenant.institution_id, NotificationKind.announcement_published, announcement.id, actor_user_id=tenant.user.id)
     announcement.status = status
     db.flush()
     db.commit()

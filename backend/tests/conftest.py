@@ -37,6 +37,8 @@ os.environ["OPENCAMPUS_EMAIL_DEV_DIR"] = tempfile.mkdtemp(prefix="opencampus-tes
 os.environ["OPENCAMPUS_FRONTEND_URL"] = "http://localhost:5173"
 os.environ["OPENCAMPUS_ENV"] = "test"
 os.environ["OPENCAMPUS_COOKIE_SECURE"] = "true"  # production-like cookies
+os.environ["OPENCAMPUS_NOTIFICATIONS_DISPATCH"] = "inline"  # deterministic: events processed before the response
+os.environ["OPENCAMPUS_NOTIFICATIONS_SWEEP_SECONDS"] = "0"  # tests call the sweeper explicitly
 
 from alembic import command  # noqa: E402
 from alembic.config import Config  # noqa: E402
@@ -45,7 +47,7 @@ from sqlalchemy import create_engine, text  # noqa: E402
 
 from app.main import create_app  # noqa: E402
 
-TABLES = "discussion_replies, discussion_threads, communities, ai_messages, ai_conversations, invitations, membership_events, announcements, submission_grades, submissions, assignments, learning_resources, class_sessions, faculty_assignments, rooms, enrolments, subjects, courses, password_reset_tokens, rate_limit_buckets, refresh_tokens, auth_sessions, memberships, users, institutions"
+TABLES = "notifications, notification_events, notification_preferences, discussion_replies, discussion_threads, communities, ai_messages, ai_conversations, invitations, membership_events, announcements, submission_grades, submissions, assignments, learning_resources, class_sessions, faculty_assignments, rooms, enrolments, subjects, courses, password_reset_tokens, rate_limit_buckets, refresh_tokens, auth_sessions, memberships, users, institutions"
 
 
 @pytest.fixture(scope="session")

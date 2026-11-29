@@ -259,6 +259,7 @@ def main() -> None:
     admin.add_argument("--name", required=True)
     commands.add_parser("seed-demo", help="create fictional demo institutions and users")
     commands.add_parser("seed-academic-demo", help="create fictional courses, enrolments and a timetable (Aldermoor)")
+    commands.add_parser("notifications-sweep", help="process pending notification events and send deadline reminders once")
     commands.add_parser("purge-rate-limits", help="delete expired rate-limit counters")
     commands.add_parser("dev-mail", help="print the newest email from the development sink")
     args = parser.parse_args()
@@ -279,6 +280,10 @@ def main() -> None:
         from app.services.rate_limit import get_rate_limiter
 
         print(f"Deleted {get_rate_limiter(get_settings()).purge_expired()} expired rate-limit counters")
+    elif args.command == "notifications-sweep":
+        from app.notifications.sweeper import sweep
+
+        print(sweep())
     elif args.command == "seed-academic-demo":
         seed_academic_demo()
     else:

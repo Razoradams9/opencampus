@@ -27,6 +27,7 @@ from app.models import (
     LatePolicy,
     Membership,
     MembershipRole,
+    NotificationKind,
     PublicationStatus,
     Subject,
     Submission,
@@ -48,6 +49,7 @@ from app.schemas.academic import (
     TeacherRef,
     check_assignment_dates,
 )
+from app.notifications.events import emit
 from app.services.academic import access
 from app.services.academic.common import conflict, constraint_name, not_found
 from app.services.storage import get_file_storage
@@ -325,6 +327,8 @@ def set_status(db: Session, tenant: TenantContext, assignment_id: uuid.UUID, sta
     if status == PublicationStatus.published:
         if assignment.status == PublicationStatus.archived:
             raise conflict("assignment_archived", "Archived assignments cannot be republished")
+        if assignment.published_at is None:  # first publication only
+            emit(db, tenant.institution_id, NotificationKind.assignment_published, assignment.id, actor_user_id=tenant.user.id)
         assignment.published_at = assignment.published_at or utcnow()
     assignment.status = status
     db.flush()
@@ -428,6 +432,7 @@ def submit(db: Session, tenant: TenantContext, assignment_id: uuid.UUID, data: S
         if constraint_name(exc) == "uq_submissions_attempt":
             raise conflict("submission_in_progress", "Another submission was saved at the same moment; reload and try again") from None
         raise
+    emit(db, tenant.institution_id, NotificationKind.submission_received, submission.id, actor_user_id=tenant.user.id)
     db.commit()
     return my_submissions(db, tenant, assignment.id)[-1]
 
@@ -484,16 +489,17 @@ def grade(db: Session, tenant: TenantContext, submission_id: uuid.UUID, data: Gr
     assignment = _manageable(db, tenant, submission.assignment_id)
     if data.marks_awarded > assignment.max_marks:
         raise ApiError(422, "marks_exceed_maximum", f"Marks cannot exceed the maximum of {assignment.max_marks}")
-    db.add(
-        SubmissionGrade(
-            institution_id=tenant.institution_id,
-            submission_id=submission.id,
-            graded_by_membership_id=tenant.membership.id,
-            marks_awarded=data.marks_awarded,
-            feedback=data.feedback.strip() if data.feedback and data.feedback.strip() else None,
-            graded_at=utcnow(),
-        )
+    grade_row = SubmissionGrade(
+        id=uuid.uuid4(),
+        institution_id=tenant.institution_id,
+        submission_id=submission.id,
+        graded_by_membership_id=tenant.membership.id,
+        marks_awarded=data.marks_awarded,
+        feedback=data.feedback.strip() if data.feedback and data.feedback.strip() else None,
+        graded_at=utcnow(),
     )
+    db.add(grade_row)
+    emit(db, tenant.institution_id, NotificationKind.submission_graded, grade_row.id, actor_user_id=tenant.user.id)
     db.flush()
     db.commit()
     return _submission_outs(db, tenant.institution_id, [_submission_row(db, tenant, submission.id)])[0]

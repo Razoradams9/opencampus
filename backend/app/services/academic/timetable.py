@@ -33,6 +33,7 @@ from app.models import (
     Membership,
     MembershipRole,
     MembershipStatus,
+    NotificationKind,
     Room,
     SessionStatus,
     Subject,
@@ -53,6 +54,7 @@ from app.schemas.academic import (
     TeacherRef,
     TimetableWeek,
 )
+from app.notifications.events import emit
 from app.services.academic.common import conflict, constraint_name, not_found
 
 DEFAULT_TIMEZONE = "UTC"
@@ -458,7 +460,7 @@ def _locked_session(db: Session, institution_id: uuid.UUID, session_id: uuid.UUI
     return session
 
 
-def update_session(db: Session, institution_id: uuid.UUID, session_id: uuid.UUID, data: SessionUpdate) -> SessionOut:
+def update_session(db: Session, institution_id: uuid.UUID, session_id: uuid.UUID, data: SessionUpdate, actor_user_id: uuid.UUID | None = None) -> SessionOut:
     session = _locked_session(db, institution_id, session_id)
     if session.status == SessionStatus.cancelled:
         raise conflict("session_cancelled", "A cancelled session cannot be changed; schedule a new one")
@@ -472,17 +474,22 @@ def update_session(db: Session, institution_id: uuid.UUID, session_id: uuid.UUID
         session.subject_id = assignment.subject_id
     if changes.get("room_id") is not None and changes["room_id"] != session.room_id:
         _usable_room(db, institution_id, changes["room_id"])
+    moved = any(k in changes and changes[k] != getattr(session, k) for k in ("start_at", "end_at", "room_id")) or "faculty_assignment_id" in data.changes()
     for name, value in changes.items():
         setattr(session, name, value)
     _flush(db)
+    if moved and session.end_at > utcnow():
+        emit(db, institution_id, NotificationKind.session_changed, session.id, actor_user_id=actor_user_id)
     db.commit()
     return _reload_session(db, institution_id, session.id)
 
 
-def cancel_session(db: Session, institution_id: uuid.UUID, session_id: uuid.UUID) -> SessionOut:
+def cancel_session(db: Session, institution_id: uuid.UUID, session_id: uuid.UUID, actor_user_id: uuid.UUID | None = None) -> SessionOut:
     session = _locked_session(db, institution_id, session_id)
     if session.status != SessionStatus.cancelled:
         session.status = SessionStatus.cancelled
+        if session.end_at > utcnow():
+            emit(db, institution_id, NotificationKind.session_cancelled, session.id, actor_user_id=actor_user_id)
         db.flush()
         db.commit()
     return _reload_session(db, institution_id, session.id)

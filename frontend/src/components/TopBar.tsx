@@ -1,6 +1,5 @@
 import { Menu, Search, X } from "lucide-react";
 import { useEffect, useRef, useState, type RefObject } from "react";
-import type { CampusUpdate } from "../data/types";
 import type { ConnectionState } from "../lib/useBackendHealth";
 import { BrandMark } from "./BrandMark";
 import { ConnectionPill } from "./ConnectionStatus";
@@ -13,8 +12,8 @@ interface TopBarProps {
   connection: ConnectionState;
   query: string;
   onQueryChange: (value: string) => void;
-  notifications: CampusUpdate[];
-  today: Date;
+  /** Notifications are per institution; none without an active one. */
+  institutionId: string | null;
   /** Search filters the dashboard only; other pages hide it. */
   searchEnabled: boolean;
 }
@@ -71,7 +70,7 @@ function SearchField({
   );
 }
 
-export function TopBar({ onMenuClick, menuOpen, connection, query, onQueryChange, notifications, today, searchEnabled }: TopBarProps) {
+export function TopBar({ onMenuClick, menuOpen, connection, query, onQueryChange, institutionId, searchEnabled }: TopBarProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [mobileSearch, setMobileSearch] = useState(false);
   const isWide = useMediaQuery("(min-width: 640px)");
@@ -144,7 +143,7 @@ export function TopBar({ onMenuClick, menuOpen, connection, query, onQueryChange
           >
             <Search className="size-[1.125rem]" aria-hidden="true" />
           </button>
-          <NotificationsMenu items={notifications} today={today} />
+          <NotificationsMenu key={institutionId ?? "none"} enabled={institutionId !== null} />
         </div>
       </div>
 

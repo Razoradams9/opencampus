@@ -77,8 +77,11 @@ DEFAULT_RATE_LIMITS = {
     "reset_request_ip": "5/900,20/3600",
     "reset_request_account": "3/3600",  # per email, counted whether or not the account exists
     "reset_confirm_ip": "10/900,30/3600",
-    "ai_user": "10/60,150/86400",
-    "community_post": "10/60,200/86400",  # threads + replies per member  # AI assistant messages per user (each costs model tokens)
+    "ai_user": "10/60,150/86400",  # AI assistant messages per user (each costs model tokens)
+    "community_post": "10/60,200/86400",  # threads + replies per member
+    "calendar_export": "20/60,300/86400",  # authenticated .ics downloads per user
+    "calendar_feed": "30/3600",  # public feed fetches per token (clients poll hourly at most)
+    "calendar_token": "5/3600",  # feed token create/rotate per user
 }
 
 
@@ -139,6 +142,9 @@ class Settings:
     rl_reset_confirm_ip: tuple[RateLimitPolicy, ...]
     rl_ai_user: tuple[RateLimitPolicy, ...]
     rl_community_post: tuple[RateLimitPolicy, ...]
+    rl_calendar_export: tuple[RateLimitPolicy, ...]
+    rl_calendar_feed: tuple[RateLimitPolicy, ...]
+    rl_calendar_token: tuple[RateLimitPolicy, ...]
 
     # Open registration: sign-ups without an institution join this one.
     # Empty = institution code required (production default).
@@ -157,6 +163,10 @@ class Settings:
     smtp_password: str = field(repr=False, default="")  # never printed with the settings
     smtp_tls: str = "starttls"  # "starttls" | "ssl" | "none"
     ai: "AISettings" = field(default_factory=lambda: AISettings())
+    # Notifications (M7.2): "background" hands events to a worker thread after
+    # commit; "inline" processes them before the request returns (tests).
+    notifications_dispatch: str = "background"
+    notifications_sweep_seconds: int = 60  # 0 disables the in-process sweeper
 
     @property
     def is_production(self) -> bool:
@@ -215,6 +225,9 @@ def build_settings() -> Settings:
         rl_reset_confirm_ip=_policies("reset_confirm_ip"),
         rl_ai_user=_policies("ai_user"),
         rl_community_post=_policies("community_post"),
+        rl_calendar_export=_policies("calendar_export"),
+        rl_calendar_feed=_policies("calendar_feed"),
+        rl_calendar_token=_policies("calendar_token"),
         open_registration_slug=_open_registration_slug(environment),
         open_registration_name=os.getenv("OPENCAMPUS_OPEN_REGISTRATION_NAME", "OpenCampus Community").strip()
         or "OpenCampus Community",
@@ -222,6 +235,8 @@ def build_settings() -> Settings:
         password_reset_ttl=_int("OPENCAMPUS_PASSWORD_RESET_TTL_SECONDS", 30 * 60),
         **_email(environment),
         ai=_ai(),
+        notifications_dispatch=os.getenv("OPENCAMPUS_NOTIFICATIONS_DISPATCH", "background").strip().lower(),
+        notifications_sweep_seconds=_int("OPENCAMPUS_NOTIFICATIONS_SWEEP_SECONDS", 60),
     )
 
 
