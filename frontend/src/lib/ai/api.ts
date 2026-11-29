@@ -32,7 +32,14 @@ export interface Conversation {
   updated_at: string;
 }
 
+export interface SearchResult extends SourceRef {
+  excerpt: string;
+  rank: number;
+}
+
 export const aiApi = {
+  search: (q: string, signal?: AbortSignal) =>
+    authRequest<{ query: string; intents: string[]; results: SearchResult[] }>(`${base}/search?limit=12&q=${encodeURIComponent(q)}`, { signal }),
   status: (signal?: AbortSignal) => authRequest<{ available: boolean }>(`${base}/status`, { signal }),
   conversations: (signal?: AbortSignal) => authRequest<Conversation[]>(`${base}/conversations?limit=200`, { signal }),
   conversation: (id: string, signal?: AbortSignal) =>

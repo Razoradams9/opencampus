@@ -6,18 +6,20 @@ model produced an answer, so a failure can never look like a reply.
 """
 
 import logging
+import re
 import uuid
 from dataclasses import dataclass
 
 from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
-from app.ai import conversations, prompts
+from app.ai import conversations, prompts, retrieval
 from app.ai.providers.base import ChatTurn, GenerationRequest, LLMProvider, ProviderError
 from app.api.deps import TenantContext
 from app.core.config import Settings
 from app.core.errors import ApiError
 from app.models import AIMessage, AcademicStatus, Course, MembershipRole, Subject
+from app.schemas.ai import SourceRef
 from app.services.academic import access
 from app.services.rate_limit import get_rate_limiter
 
@@ -64,14 +66,30 @@ class Exchange:
 
 
 def gather_context(db: Session, tenant: TenantContext, question: str) -> tuple[list[str], dict]:
-    """Context blocks for the user turn, plus metadata stored with the answer.
-    M6.2 extends this with retrieved records."""
-    return [prompts.member_block(member_context(db, tenant))], {}
+    """Context blocks for the user turn: who is asking, and the records they
+    may see that match the question (M6.2)."""
+    found = retrieval.retrieve(db, tenant, question)
+    return [prompts.member_block(member_context(db, tenant)), prompts.records_block(found.records)], {"records": found.records}
+
+
+_CITATION = re.compile(r"\[(S\d+)\]")
 
 
 def finalise(text: str, meta: dict) -> tuple[str, dict]:
-    """Post-process the answer (M6.2 validates citations here)."""
-    return text, {}
+    """Keep only citations of records that were actually supplied; drop any
+    other [S#] the model wrote, and record which supplied ones it cited."""
+    records = meta.get("records", [])
+    valid = {r.tag for r in records}
+    cited = {tag for tag in _CITATION.findall(text) if tag in valid}
+    # Remove an invented tag together with the space before it.
+    cleaned = re.sub(r" ?\[(S\d+)\]", lambda m: m.group(0) if m.group(1) in valid else "", text)
+    cleaned = re.sub(r"[ \t]+([.,;:])", r"\1", cleaned)
+    sources = [source_ref(r, cited=r.tag in cited) for r in records]
+    return cleaned, {"sources": [s.model_dump(mode="json") for s in sources] if sources else None}
+
+
+def source_ref(r, *, cited: bool = False) -> SourceRef:
+    return SourceRef(tag=r.tag, kind=r.kind, id=r.id, title=r.title, subject=r.subject, subject_id=r.subject_id, detail=r.detail, cited=cited)
 
 
 def send_message(

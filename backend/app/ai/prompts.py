@@ -67,3 +67,16 @@ def question_block(question: str, style: str) -> str:
     hint = STYLE_HINTS.get(style)
     body = f"<question>\n{escape(question)}\n</question>"
     return f"{body}\n{hint}" if hint else body
+
+
+def records_block(records) -> str:
+    """Retrieved records as tagged, escaped reference data."""
+    if not records:
+        return "<opencampus_records>\n(no matching records were found for this question)\n</opencampus_records>"
+    parts = []
+    for r in records:
+        attrs = f'tag="{r.tag}" kind="{r.kind}" title="{escape(r.title)}"'
+        if r.subject:
+            attrs += f' subject="{escape(r.subject)}"'
+        parts.append(f"<record {attrs}>\n{escape(r.text)}\n</record>")
+    return "<opencampus_records>\n" + "\n".join(parts) + "\n</opencampus_records>"

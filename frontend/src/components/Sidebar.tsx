@@ -6,6 +6,7 @@ import {
   Library,
   Megaphone,
   ShieldCheck,
+  Search,
   Sparkles,
   LogOut,
   X,
@@ -34,6 +35,7 @@ const PAGES: PageItem[] = [
   { label: "Assignments", icon: ClipboardList, to: "/assignments" },
   { label: "Announcements", icon: Megaphone, to: "/announcements" },
   { label: "Assistant", icon: Sparkles, to: "/assistant" },
+  { label: "Search", icon: Search, to: "/search" },
 ];
 
 // Only offered to college admins (the backend enforces it regardless).

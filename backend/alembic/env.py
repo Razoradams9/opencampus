@@ -28,8 +28,16 @@ def migration_url() -> str:
     return url
 
 
+def include_object(obj, name, type_, reflected, compare_to):
+    # Full-text GIN indexes (*_fts) are expression indexes managed by hand in
+    # migration 0013; the ORM metadata does not describe them.
+    if type_ == "index" and name and name.endswith("_fts"):
+        return False
+    return True
+
+
 def run_migrations_offline() -> None:
-    context.configure(url=migration_url(), target_metadata=target_metadata, literal_binds=True)
+    context.configure(url=migration_url(), target_metadata=target_metadata, literal_binds=True, include_object=include_object)
     with context.begin_transaction():
         context.run_migrations()
 
@@ -37,7 +45,7 @@ def run_migrations_offline() -> None:
 def run_migrations_online() -> None:
     engine = create_engine(migration_url(), poolclass=pool.NullPool)
     with engine.connect() as connection:
-        context.configure(connection=connection, target_metadata=target_metadata)
+        context.configure(connection=connection, target_metadata=target_metadata, include_object=include_object)
         with context.begin_transaction():
             context.run_migrations()
 

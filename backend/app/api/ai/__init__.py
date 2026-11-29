@@ -3,7 +3,8 @@ institution and user come from the session, never from the request."""
 
 from fastapi import APIRouter
 
-from app.api.ai import assistant
+from app.api.ai import assistant, search
 
 router = APIRouter(prefix="/ai", tags=["ai"])
 router.include_router(assistant.router)
+router.include_router(search.router)

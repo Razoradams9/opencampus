@@ -222,7 +222,7 @@ export function AssistantPage({ institution }: { institution: ActiveInstitution 
               <li key={c.id} className="group flex items-center gap-1">
                 <button type="button" onClick={() => navigate(`/assistant?c=${c.id}`, { replace: true })} aria-current={c.id === selected ? "true" : undefined} className={`min-w-0 flex-1 rounded-xl px-3 py-2.5 text-left transition-colors ${c.id === selected ? "bg-surface shadow-e1 ring-1 ring-accent/20" : "hover:bg-surface/70"}`}>
                   <span className="block truncate text-sm font-medium">{c.title}</span>
-                  <span className="block font-mono text-[0.6875rem] text-ink-subtle">{new Date(c.updated_at).toLocaleDateString(undefined, { day: "numeric", month: "short" })} · {c.message_count / 2 | 0} questions</span>
+                  <span className="block font-mono text-[0.6875rem] text-ink-subtle">{new Date(c.updated_at).toLocaleDateString(undefined, { day: "numeric", month: "short" })} · {(c.message_count / 2) | 0} {((c.message_count / 2) | 0) === 1 ? "question" : "questions"}</span>
                 </button>
                 <button type="button" aria-label={`Delete ${c.title}`} onClick={async () => {
                   if (!window.confirm("Delete this conversation? This cannot be undone.")) return;

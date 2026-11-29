@@ -74,3 +74,62 @@ subjects their enrolments (students) or teaching assignments (faculty)
 grant — never email addresses or other people's data. For graded work the
 instructions ask the assistant to teach and give hints, not to write the
 answer to submit.
+
+## M6.2 Contextual academic search
+
+### Retrieval
+
+`app/ai/retrieval.py` builds context in four steps:
+
+1. **Scope.** The caller's role and grants (active enrolment, active
+   teaching assignment, admin).
+2. **Sources.** Every source reuses the visibility condition of its academic
+   API, so retrieval sees exactly what the member could open:
+   - published learning resources (`resources._visible`);
+   - published, available assignments (`coursework._visible`);
+   - announcements addressed to the caller (`announcements._audience_condition`, unexpired);
+   - active subjects in scope;
+   - upcoming classes (`timetable._personal_condition`, next 8 days).
+   Drafts, archived items, submissions, grades and other people's records
+   are never candidates.
+3. **Ranking.** PostgreSQL full-text search (english configuration, OR of
+   the question's topic words, `ts_rank_cd`), plus *digests* for intents
+   detected from the wording ("upcoming assignments", "announce",
+   "classes this week", "notes for CS101"), filtered to subjects the
+   question names. GIN expression indexes (`*_fts`, migration 0013) match
+   the document expressions.
+4. **References.** Up to 8 records, each tagged `S1…S8` with kind, id,
+   title and subject.
+
+Why not embeddings: pgvector is not part of the supported PostgreSQL image,
+an embedding provider would be a second paid dependency, and full-text
+search with intent digests answers the target questions at college scale.
+`retrieve()` is the single seam to swap in vector search later.
+
+### Grounding
+
+Records go into the user turn as escaped `<record tag="S1" …>` blocks
+inside `<opencampus_records>`; with nothing found, the model is told so
+explicitly. The system prompt requires citing `[S#]` for record-based
+facts, no citation for general knowledge, and saying when something could
+not be found. After the answer, the server **removes every `[S#]` that was
+not supplied**, marks which supplied records were cited, and stores the
+references in `ai_messages.sources` (JSONB, references only). The UI lists
+cited records under "From your OpenCampus records" (linked), and the rest
+under "Also consulted".
+
+### Prompt injection
+
+Retrieved text is untrusted: it is escaped (`<` `>` become entities, so a
+record cannot close its tag), placed in the user turn rather than the
+system prompt, and the system prompt tells the model to treat it as data.
+More importantly, safety does not depend on the model obeying: retrieval
+has already restricted the data to what the member may see, and the model
+has no tools, so instructions inside a record cannot fetch drafts, other
+students' submissions or another institution's content. Tests plant an
+injection in a published note alongside a draft and another student's
+submission, and assert that neither appears in what is sent to the model.
+
+| Method | Path | Notes |
+| ------ | ---- | ----- |
+| GET | `/api/ai/search?q=&limit=` | `q` 2–300 chars, `limit` ≤ 20; no model involved, works with AI off |

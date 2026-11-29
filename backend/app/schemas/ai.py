@@ -66,3 +66,14 @@ class ExchangeOut(BaseModel):
     assistant_message: MessageOut
 
 
+
+
+class SearchResult(SourceRef):
+    excerpt: str
+    rank: float
+
+
+class SearchResponse(BaseModel):
+    query: str
+    intents: list[str]
+    results: list[SearchResult]
