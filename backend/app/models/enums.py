@@ -115,3 +115,18 @@ class MembershipEventKind(str, enum.Enum):
 class AIMessageRole(str, enum.Enum):
     user = "user"
     assistant = "assistant"
+
+
+class CommunityKind(str, enum.Enum):
+    institution = "institution"
+    course = "course"
+    subject = "subject"
+
+
+class CommunityStatus(str, enum.Enum):
+    """active: open; locked: readable, no new threads or replies;
+    archived: read-only and hidden from the default listing."""
+
+    active = "active"
+    locked = "locked"
+    archived = "archived"

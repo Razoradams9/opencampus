@@ -10,6 +10,7 @@ import { AcademicsPage } from "./pages/AcademicsPage";
 import { AdminPage } from "./pages/admin/AdminPage";
 import { AnnouncementsPage } from "./pages/AnnouncementsPage";
 import { AssistantPage } from "./pages/AssistantPage";
+import { CommunityPage } from "./pages/CommunityPage";
 import { CourseworkPage } from "./pages/CourseworkPage";
 import { Dashboard } from "./pages/Dashboard";
 import { InvitePage } from "./pages/InvitePage";
@@ -24,7 +25,7 @@ import { TimetablePage } from "./pages/TimetablePage";
 
 const PUBLIC_ROUTES = new Set(["/login", "/register"]);
 /** Signed-in pages inside the app shell. */
-const APP_ROUTES = new Set(["/", "/academics", "/timetable", "/learning", "/assignments", "/announcements", "/assistant", "/search", "/study"]);
+const APP_ROUTES = new Set(["/", "/academics", "/timetable", "/learning", "/assignments", "/announcements", "/assistant", "/search", "/study", "/community"]);
 // Reachable whether or not someone is signed in (e.g. a reset link opened in
 // a browser that still has another session).
 const OPEN_ROUTES: Record<string, ComponentType> = {
@@ -52,6 +53,7 @@ function AuthenticatedApp({ me, pathname }: { me: Me; pathname: string }) {
   // key: remount on tenant switch so local state never crosses institutions.
   else if (pathname === "/academics") page = <AcademicsPage key={institution.id} institution={institution} />;
   else if (isAdmin) page = <AdminPage key={institution.id} institution={institution} pathname={pathname} />;
+  else if (pathname === "/community") page = <CommunityPage key={institution.id} institution={institution} />;
   else if (pathname === "/study") page = <StudyPage key={institution.id} institution={institution} />;
   else if (pathname === "/search") page = <SearchPage key={institution.id} institution={institution} />;
   else if (pathname === "/assistant") page = <AssistantPage key={institution.id} institution={institution} />;

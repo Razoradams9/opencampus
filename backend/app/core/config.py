@@ -77,7 +77,8 @@ DEFAULT_RATE_LIMITS = {
     "reset_request_ip": "5/900,20/3600",
     "reset_request_account": "3/3600",  # per email, counted whether or not the account exists
     "reset_confirm_ip": "10/900,30/3600",
-    "ai_user": "10/60,150/86400",  # AI assistant messages per user (each costs model tokens)
+    "ai_user": "10/60,150/86400",
+    "community_post": "10/60,200/86400",  # threads + replies per member  # AI assistant messages per user (each costs model tokens)
 }
 
 
@@ -137,6 +138,7 @@ class Settings:
     rl_reset_request_account: tuple[RateLimitPolicy, ...]
     rl_reset_confirm_ip: tuple[RateLimitPolicy, ...]
     rl_ai_user: tuple[RateLimitPolicy, ...]
+    rl_community_post: tuple[RateLimitPolicy, ...]
 
     # Open registration: sign-ups without an institution join this one.
     # Empty = institution code required (production default).
@@ -212,6 +214,7 @@ def build_settings() -> Settings:
         rl_reset_request_account=_policies("reset_request_account"),
         rl_reset_confirm_ip=_policies("reset_confirm_ip"),
         rl_ai_user=_policies("ai_user"),
+        rl_community_post=_policies("community_post"),
         open_registration_slug=_open_registration_slug(environment),
         open_registration_name=os.getenv("OPENCAMPUS_OPEN_REGISTRATION_NAME", "OpenCampus Community").strip()
         or "OpenCampus Community",

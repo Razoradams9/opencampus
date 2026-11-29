@@ -6,6 +6,7 @@ import {
   Home,
   Library,
   Megaphone,
+  MessagesSquare,
   ShieldCheck,
   Search,
   Sparkles,
@@ -35,6 +36,7 @@ const PAGES: PageItem[] = [
   { label: "Learning", icon: Library, to: "/learning" },
   { label: "Assignments", icon: ClipboardList, to: "/assignments" },
   { label: "Announcements", icon: Megaphone, to: "/announcements" },
+  { label: "Communities", icon: MessagesSquare, to: "/community" },
   { label: "Assistant", icon: Sparkles, to: "/assistant" },
   { label: "Search", icon: Search, to: "/search" },
 ];
