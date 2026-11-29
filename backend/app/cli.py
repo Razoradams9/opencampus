@@ -2,7 +2,7 @@
 
     python -m app.cli create-platform-admin --email ops@example.org --name "Ops"
     python -m app.cli seed-demo
-    python -m app.cli seed-academic-demo    # courses, enrolments, timetable (after seed-demo)
+    python -m app.cli seed-academic-demo    # courses, timetable, coursework, communities, notifications (after seed-demo)
     python -m app.cli purge-rate-limits
     python -m app.cli dev-mail              # show the newest development email
 
@@ -196,6 +196,10 @@ def seed_academic_demo(weeks: int = 4) -> None:
         set_db_context(db, tenant_id=iid)
         total = db.scalar(select(func.count()).select_from(ClassSession).where(ClassSession.institution_id == iid))
         _seed_content(db, institution, member, subjects, course)
+        _seed_community_and_activity(db, institution, member, subjects, course, rooms)
+    from app.notifications.sweeper import sweep
+
+    sweep()  # deliver any notifications still pending, plus deadline reminders
     print(f"Academic demo data ready for Aldermoor ({zone.key}): {created} new sessions, {total} in total.")
 
 
@@ -249,6 +253,114 @@ def _seed_content(db: Session, institution: Institution, member, subjects: dict,
         if not exists(Announcement, data.title):
             created = announcements.create(db, as_member(email), data)
             announcements.set_status(db, as_member(email), created.id, PublicationStatus.published)
+
+
+def _seed_community_and_activity(db: Session, institution: Institution, member, subjects: dict, course, rooms: dict) -> None:
+    """M7 demo content: communities with discussions, coursework activity and a
+    timetable change. Everything goes through the services, so notifications
+    and calendar entries come from real events. Skips what already exists."""
+    from datetime import timedelta
+
+    from app.api.deps import TenantContext
+    from app.core.config import get_settings
+    from app.core.security import utcnow
+    from app.models import (
+        Announcement,
+        Assignment,
+        ClassSession,
+        Community,
+        DiscussionThread,
+        SessionStatus,
+        Submission,
+        User,
+    )
+    from app.schemas.academic import AnnouncementCreate, AssignmentWorkCreate, GradeCreate, SessionUpdate, SubmissionCreate
+    from app.schemas.community import CommunityCreate
+    from app.services import community
+    from app.services.academic import announcements, coursework, timetable
+
+    iid = institution.id
+    settings = get_settings()
+    iris, lena, sam, maya = ("iris.moreau@aldermoor.example", "lena.varga@aldermoor.example",
+                             "sam.achebe@aldermoor.example", "maya.okafor@aldermoor.example")
+
+    def as_member(email: str) -> TenantContext:
+        membership = member(email)
+        set_db_context(db, tenant_id=iid, user_id=membership.user_id)
+        return TenantContext(db.get(User, membership.user_id), None, institution, membership)
+
+    def find(model, column, value):
+        set_db_context(db, tenant_id=iid)
+        return db.scalar(select(model).where(model.institution_id == iid, column == value))
+
+    # ---- Communities and discussions ----
+    spaces = {}
+    for email, data in [
+        (iris, CommunityCreate(name="Aldermoor Commons", description="Campus-wide questions, events and notices.", kind="institution")),
+        (iris, CommunityCreate(name="B.Sc. Computer Science", description="Programme-wide discussion for BSC-CS.", kind="course", course_id=course.id)),
+        (lena, CommunityCreate(name="CS101 study room", description="Questions about lectures and problem sets.", kind="subject", subject_id=subjects["CS101"].id)),
+    ]:
+        existing = find(Community, Community.name, data.name)
+        spaces[data.name] = existing.id if existing else community.create_community(db, as_member(email), data).id
+
+    discussions = [
+        ("CS101 study room", lena, "Office hours this week", "I'm in Turing 2.14 on Tuesday 15:00-17:00. Bring questions about problem set 1.",
+         [(maya, "Will you cover question 4? I'm stuck on operator precedence."), (lena, "Yes. Short version: * binds tighter than +, so 2 + 3 * 4 is 14.")]),
+        ("CS101 study room", maya, "Why does my loop never stop?", "My while loop keeps printing the same number. I think I forgot something.",
+         [(lena, "Check that the loop variable changes inside the loop. If it never changes, the condition never becomes false."), (maya, "That was it, thanks!")]),
+        ("Aldermoor Commons", iris, "Exam timetable is published", "The end-of-semester exam timetable is on the noticeboard and in Announcements. Report clashes by Friday.",
+         [(maya, "Is the CS102 exam in the main hall?")]),
+        ("B.Sc. Computer Science", sam, "Study groups for Discrete Maths", "Reply here if you'd like to join a weekly study group for CS102.",
+         [(maya, "I'm in. Thursday afternoons work for me.")]),
+    ]
+    for space, author, title, body, replies in discussions:
+        if find(DiscussionThread, DiscussionThread.title, title):
+            continue
+        thread = community.create_thread(db, settings, as_member(author), spaces[space], title, body)
+        for who, text_ in replies:
+            community.create_reply(db, settings, as_member(who), thread.id, text_)
+        if author == lena and title.startswith("Office"):
+            community.moderate_thread(db, as_member(lena), thread.id, "pin")
+
+    # ---- Coursework activity: submission, grade, a deadline due tomorrow ----
+    ps1 = find(Assignment, Assignment.title, "Problem set 1: expressions")
+    maya_m = member(maya)
+    set_db_context(db, tenant_id=iid)
+    if ps1 and not db.scalar(select(Submission.id).where(Submission.assignment_id == ps1.id, Submission.student_membership_id == maya_m.id)):
+        sub = coursework.submit(db, as_member(maya), ps1.id, SubmissionCreate(body="1) 14\n2) 7\n3) True\n4) 2.5\n5) 'abab'"))
+        coursework.grade(db, as_member(lena), sub.id, GradeCreate(marks_awarded=17, feedback="Good work. Check question 4: / always returns a float."))
+    now = utcnow()
+    for email, code, title, due in [
+        (lena, "CS101", "Lab report: loops", now + timedelta(hours=20)),
+        (sam, "CS102", "Proof exercise: induction", now + timedelta(days=9)),
+    ]:
+        if not find(Assignment, Assignment.title, title):
+            a = coursework.create(db, as_member(email), subjects[code].id, AssignmentWorkCreate(
+                title=title, instructions="Details in the week's notes.", available_from=now - timedelta(hours=2), due_at=due, late_policy="accept", max_marks=10))
+            coursework.set_status(db, as_member(email), a.id, PublicationStatus.published)
+
+    # ---- An urgent notice (appears in the calendar and as a notification) ----
+    title = "Network maintenance on Saturday"
+    if not find(Announcement, Announcement.title, title):
+        a = announcements.create(db, as_member(iris), AnnouncementCreate(
+            title=title, body="Campus Wi-Fi and the portal will be offline 06:00-09:00.", audience="institution", priority="urgent"))
+        announcements.set_status(db, as_member(iris), a.id, PublicationStatus.published)
+
+    # ---- Timetable change and cancellation next week ----
+    set_db_context(db, tenant_id=iid)
+    if not db.scalar(select(ClassSession.id).where(ClassSession.institution_id == iid, ClassSession.status == SessionStatus.cancelled)):
+        upcoming = list(db.scalars(select(ClassSession).where(
+            ClassSession.institution_id == iid, ClassSession.status == SessionStatus.scheduled,
+            ClassSession.start_at > now + timedelta(days=2)).order_by(ClassSession.start_at)))
+        iris_user = member(iris).user_id
+        by_subject = {}
+        for s in upcoming:
+            by_subject.setdefault(s.subject_id, s)
+        if subjects["CS103"].id in by_subject:
+            timetable.cancel_session(db, iid, by_subject[subjects["CS103"].id].id, actor_user_id=iris_user)
+        if subjects["CS102"].id in by_subject:
+            set_db_context(db, tenant_id=iid)
+            timetable.update_session(db, iid, by_subject[subjects["CS102"].id].id, SessionUpdate(room_id=None), actor_user_id=iris_user)
 
 
 def main() -> None:
