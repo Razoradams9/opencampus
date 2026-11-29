@@ -14,8 +14,11 @@ Open-source, multi-tenant academic platform. **Current milestone: M4 — Courses
   timetable, with Academics and Timetable pages. The Home dashboard is still
   demo data.
 
-No AI, coursework or administration UI exist yet (academic management is
-API-only until M5). Security design: [`docs/security.md`](docs/security.md);
+- **M5 — Administration:** institution dashboard and settings, members and
+  invitations, academic administration screens.
+- **M6 — AI:** academic assistant with conversation history, permission-scoped
+  search with cited sources, and a rule-based study plan. AI answers need a
+  provider (see below); search and the study plan work without one. Security design: [`docs/security.md`](docs/security.md);
 academic architecture, schema and API: [`docs/academic.md`](docs/academic.md).
 
 ## Quick start (Windows)
@@ -231,6 +234,19 @@ cd backend && python -m app.cli seed-academic-demo
 ```
 
 PowerShell: `cd backend; .\.venv\Scripts\python.exe -m app.cli seed-academic-demo`
+
+## AI assistant (optional)
+
+AI is off by default. To enable Claude, set in `backend/.env`:
+
+```bash
+OPENCAMPUS_AI_PROVIDER=anthropic
+ANTHROPIC_API_KEY=sk-ant-...
+```
+
+Optional: `OPENCAMPUS_AI_MODEL` (default `claude-opus-5-5`),
+`OPENCAMPUS_AI_EFFORT` (default `medium`), `OPENCAMPUS_RATE_LIMIT_AI_USER`.
+Details, retrieval and security model: [`docs/ai.md`](docs/ai.md).
 
 ## API overview
 

@@ -133,3 +133,69 @@ submission, and assert that neither appears in what is sent to the model.
 | Method | Path | Notes |
 | ------ | ---- | ----- |
 | GET | `/api/ai/search?q=&limit=` | `q` 2–300 chars, `limit` ≤ 20; no model involved, works with AI off |
+
+## M6.3 Personalised learning intelligence
+
+No new tables: the overview is computed on request from the student's own,
+current records (`app/ai/learning.py`), so it is always up to date and holds
+no derived profile.
+
+**Overview** (students only; faculty/admins get `403 students_only`):
+
+- **Tasks:** each published, available assignment in the student's active
+  enrolments, with its state: `upcoming`, `overdue_open` (late window still
+  accepts), `overdue_closed`, `submitted` or `graded`, plus marks if graded.
+- **Classes** in the next 7 days, and published resources.
+- **Per subject:** resources (and how many are new in the last 7 days),
+  assignments, how many submitted and graded, and the next class.
+  "Progress" means submissions counted; nothing else.
+
+**Recommendations** come from transparent rules. Each one carries its rule
+id, a plain explanation of its basis, the subject, links to the records
+behind it, a priority, `created_at` and `relevant_until`:
+
+| Rule | Fires when | Priority |
+| ---- | ---------- | -------- |
+| `deadline_soon` | not submitted, window open, due within 3 days | high |
+| `late_window_open` | deadline passed, late submissions still accepted, not submitted | high |
+| `review_before_deadline` | with `deadline_soon`: the subject's latest published resources | medium |
+| `prepare_class` | a class in the next 48 hours (+ that subject's latest resources) | medium |
+| `new_material` | resources published in a subject in the last 7 days | medium |
+| `read_feedback` | graded with written feedback in the last 7 days | low |
+
+At most 6 are shown, ordered by priority, then by how soon they stop being
+relevant. IDs are stable for the same rule and records. There is no
+ability estimation, grade prediction, weak-topic inference, attendance,
+profiling or comparison between students; a test asserts that the response
+carries no such fields.
+
+**Optional model step:** `POST /api/ai/learning/plan` asks the model to turn
+the current recommendations into a short plan. It is given only those
+recommendation lines (escaped): no submissions, feedback text or
+instructions. It is rate-limited like the assistant, returns `503` without
+a provider, and is labelled in the UI as written from the recommendations
+only.
+
+| Method | Path | Notes |
+| ------ | ---- | ----- |
+| GET | `/api/ai/learning/overview` | students; no model involved |
+| POST | `/api/ai/learning/plan` | students; needs a provider |
+
+## Limitations
+
+- **The live provider was not exercised in this environment** (no API key;
+  no billed calls). The Anthropic adapter is tested against a stub of the
+  SDK client: request shape, text extraction, refusal and error mapping.
+  Assistant behaviour is tested with a scripted test provider that exists
+  only in `tests/`.
+- Answers are not streamed: the UI waits for the whole answer (typically
+  seconds; up to the configured timeout).
+- Retrieval is keyword-based: synonyms the text does not contain are not
+  matched; there are no embeddings.
+- At the data sizes tested, the planner did not use the full-text GIN
+  indexes (the tenant index was cheaper), so index use at scale is untested.
+- Conversation history sent to the model is the last 20 messages; older
+  context is not summarised.
+- Usage is tracked per message (tokens, model); there is no admin usage
+  dashboard or per-institution budget yet.
+- No file uploads, so documents cannot be attached to questions.

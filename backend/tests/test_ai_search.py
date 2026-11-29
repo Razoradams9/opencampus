@@ -56,6 +56,11 @@ def test_finds_published_notes_by_topic(teaching, library):
     assert "resources" in res["intents"]
 
 
+def test_bare_intent_lists_recent_material(teaching, library):
+    titles = [r["title"] for r in search(teaching["student"], "notes")["results"]]
+    assert set(titles) >= {"Neural networks primer", "Graph theory notes"} and "Secret exam answers" not in titles
+
+
 def test_upcoming_assignments_intent(teaching, library):
     res = search(teaching["student"], "What are my upcoming assignments?")
     titles = [r["title"] for r in res["results"] if r["kind"] == "assignment"]
@@ -63,7 +68,7 @@ def test_upcoming_assignments_intent(teaching, library):
 
 
 def test_announcements_intent_respects_audience(teaching, library):
-    admin, other = teaching["admin"], teaching["other_admin"]
+    other = teaching["other_admin"]
     def post(actor, **fields):
         a = actor.post("/api/academic/announcements", {"title": "x", "body": "Classes next week move online.", **fields}).json()
         actor.post(f"/api/academic/announcements/{a['id']}/publish")

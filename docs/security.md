@@ -346,6 +346,18 @@ exist only in the email and the user's browser.
 - The per-email request limit means an attacker can use up a victim's 3
   reset emails per hour (the victim can still sign in normally).
 
+## AI layer (M6)
+
+See [`ai.md`](ai.md). In short: AI routes use the same tenant chain;
+`ai_conversations`/`ai_messages` RLS requires both tenant and
+`app_current_user()`; retrieval reuses each academic API's visibility
+condition (published, addressed, enrolled, assigned), so the model never
+receives drafts, other students' submissions or another institution's data;
+retrieved text is escaped and framed as untrusted data, the model has no
+tools, and citations not supplied by the server are removed. Provider
+credentials are read by the SDK from its environment and never stored or
+returned. No model is trained or fine-tuned on student data.
+
 ## Known gaps (not yet implemented)
 
 - Rate limits are fixed-window (see above); no CAPTCHA or device trust yet.

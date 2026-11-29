@@ -2,6 +2,7 @@ import {
   BookOpen,
   CalendarRange,
   ClipboardList,
+  Compass,
   Home,
   Library,
   Megaphone,
@@ -37,6 +38,9 @@ const PAGES: PageItem[] = [
   { label: "Assistant", icon: Sparkles, to: "/assistant" },
   { label: "Search", icon: Search, to: "/search" },
 ];
+
+// Students also get the study plan, built from their own records.
+const STUDENT_PAGES: PageItem[] = [{ label: "Study plan", icon: Compass, to: "/study" }];
 
 // Only offered to college admins (the backend enforces it regardless).
 const ADMIN_PAGE: PageItem = { label: "Administration", icon: ShieldCheck, to: "/admin" };
@@ -98,7 +102,7 @@ export function Sidebar({ open, onClose, me, pathname, onSwitchInstitution, onLo
 
         <nav aria-label="Primary" className="flex-1 overflow-y-auto px-3 pt-5 pb-4">
           <ul className="space-y-1">
-            {[...PAGES, ...(me.active_institution?.role === "college_admin" ? [ADMIN_PAGE] : [])].map(({ label, icon: Icon, to }) => {
+            {[...PAGES, ...(me.active_institution?.role === "student" ? STUDENT_PAGES : []), ...(me.active_institution?.role === "college_admin" ? [ADMIN_PAGE] : [])].map(({ label, icon: Icon, to }) => {
               const current = to === "/admin" ? pathname === "/admin" || pathname.startsWith("/admin/") : pathname === to;
               return (
                 <li key={to}>

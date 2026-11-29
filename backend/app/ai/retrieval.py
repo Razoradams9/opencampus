@@ -203,7 +203,7 @@ def _subject_ids_named(db: Session, tenant: TenantContext, words: list[str]) -> 
     return hits
 
 
-def _digests(db: Session, tenant: TenantContext, intents: set[str], subjects: set[uuid.UUID], now) -> list[Record]:
+def _digests(db: Session, tenant: TenantContext, intents: set[str], subjects: set[uuid.UUID], now, *, has_topic: bool) -> list[Record]:
     out: list[Record] = []
     if "assignments" in intents:
         q = _assignment_scope(tenant, now).where(Assignment.due_at > now - timedelta(days=7))
@@ -233,9 +233,13 @@ def _digests(db: Session, tenant: TenantContext, intents: set[str], subjects: se
             out.append(Record("session", s.id, f"{subject.code} class {local:%a %d %b %H:%M}",
                               f"{local:%A %d %B %Y %H:%M}–{end:%H:%M} ({zone.key}) · {where} · taught by {teacher}",
                               _subject_label(subject.code, subject.name), subject.id, f"{local:%a %d %b %H:%M}", 0.85))
-    if "resources" in intents and subjects:
-        q = _resource_scope(tenant).where(LearningResource.subject_id.in_(subjects))
-        out += [_resource_record(row, 0.75) for row in db.execute(q.order_by(LearningResource.published_at.desc()).limit(6))]
+    # Recent materials: for a named subject, or for a bare "my notes" with no
+    # topic words (a topical question is answered by full-text matches).
+    if "resources" in intents and (subjects or not has_topic):
+        q = _resource_scope(tenant)
+        if subjects:
+            q = q.where(LearningResource.subject_id.in_(subjects))
+        out += [_resource_record(row, 0.75 if subjects else 0.6) for row in db.execute(q.order_by(LearningResource.published_at.desc()).limit(6))]
     return out
 
 
@@ -245,7 +249,8 @@ def retrieve(db: Session, tenant: TenantContext, query: str, *, limit: int = 8) 
     intents = _intents(words)
     now = utcnow()
     subjects = _subject_ids_named(db, tenant, words)
-    candidates = _digests(db, tenant, intents, subjects, now) + _search(db, tenant, _topic_terms(words), now, limit)
+    topic = _topic_terms(words)
+    candidates = _digests(db, tenant, intents, subjects, now, has_topic=bool(topic)) + _search(db, tenant, topic, now, limit)
     seen: set[tuple[str, uuid.UUID]] = set()
     unique: list[Record] = []
     for rec in sorted(candidates, key=lambda r: -r.rank):
