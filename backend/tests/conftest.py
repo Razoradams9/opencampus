@@ -45,7 +45,7 @@ from sqlalchemy import create_engine, text  # noqa: E402
 
 from app.main import create_app  # noqa: E402
 
-TABLES = "invitations, membership_events, announcements, submission_grades, submissions, assignments, learning_resources, class_sessions, faculty_assignments, rooms, enrolments, subjects, courses, password_reset_tokens, rate_limit_buckets, refresh_tokens, auth_sessions, memberships, users, institutions"
+TABLES = "ai_messages, ai_conversations, invitations, membership_events, announcements, submission_grades, submissions, assignments, learning_resources, class_sessions, faculty_assignments, rooms, enrolments, subjects, courses, password_reset_tokens, rate_limit_buckets, refresh_tokens, auth_sessions, memberships, users, institutions"
 
 
 @pytest.fixture(scope="session")
@@ -149,3 +149,15 @@ def teaching(college, make_client):
     other_course = create_course(college["other_admin"], code="HAL-1")
     h101 = create_subject(college["other_admin"], other_course["id"], code="H101")
     return {**college, "course": course, "cs101": cs101, "cs102": cs102, "faculty2": faculty2, "h101": h101}
+
+
+@pytest.fixture
+def ai(app):
+    """Configure a scripted AI provider for this test's app."""
+    from app.ai.providers import get_provider
+    from tests.ai_fakes import ScriptedProvider
+
+    fake = ScriptedProvider()
+    app.dependency_overrides[get_provider] = lambda: fake
+    yield fake
+    app.dependency_overrides.pop(get_provider, None)

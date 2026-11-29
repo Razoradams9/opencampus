@@ -110,3 +110,8 @@ class MembershipEventKind(str, enum.Enum):
     role_changed = "role_changed"
     suspended = "suspended"
     reactivated = "reactivated"
+
+
+class AIMessageRole(str, enum.Enum):
+    user = "user"
+    assistant = "assistant"

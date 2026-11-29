@@ -7,3 +7,4 @@ argon2-cffi==25.1.0
 pyjwt==2.15.1
 email-validator==2.4.0
 tzdata==2025.2
+anthropic==2.14.0

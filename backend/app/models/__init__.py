@@ -1,9 +1,10 @@
+from app.models.ai import AIConversation, AIMessage
 from app.models.announcement import Announcement
 from app.models.auth_session import AuthSession, RefreshToken
 from app.models.course import Course, Subject
 from app.models.coursework import Assignment, Submission, SubmissionGrade
 from app.models.enrolment import Enrolment
-from app.models.enums import AcademicStatus, AnnouncementAudience, AnnouncementPriority, AssignmentStatus, DegreeLevel, EnrolmentStatus, LatePolicy, MembershipEventKind, PublicationStatus, ResourceType, SessionStatus, InstitutionStatus, MembershipRole, MembershipStatus
+from app.models.enums import AIMessageRole, AcademicStatus, AnnouncementAudience, AnnouncementPriority, AssignmentStatus, DegreeLevel, EnrolmentStatus, LatePolicy, MembershipEventKind, PublicationStatus, ResourceType, SessionStatus, InstitutionStatus, MembershipRole, MembershipStatus
 from app.models.institution import Institution
 from app.models.membership import Membership
 from app.models.membership_admin import Invitation, MembershipEvent
@@ -14,6 +15,9 @@ from app.models.timetable import ClassSession, FacultyAssignment, Room
 from app.models.user import User
 
 __all__ = [
+    "AIConversation",
+    "AIMessage",
+    "AIMessageRole",
     "Invitation",
     "MembershipEvent",
     "MembershipEventKind",

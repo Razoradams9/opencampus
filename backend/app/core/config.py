@@ -77,6 +77,7 @@ DEFAULT_RATE_LIMITS = {
     "reset_request_ip": "5/900,20/3600",
     "reset_request_account": "3/3600",  # per email, counted whether or not the account exists
     "reset_confirm_ip": "10/900,30/3600",
+    "ai_user": "10/60,150/86400",  # AI assistant messages per user (each costs model tokens)
 }
 
 
@@ -135,6 +136,7 @@ class Settings:
     rl_reset_request_ip: tuple[RateLimitPolicy, ...]
     rl_reset_request_account: tuple[RateLimitPolicy, ...]
     rl_reset_confirm_ip: tuple[RateLimitPolicy, ...]
+    rl_ai_user: tuple[RateLimitPolicy, ...]
 
     # Open registration: sign-ups without an institution join this one.
     # Empty = institution code required (production default).
@@ -152,6 +154,7 @@ class Settings:
     smtp_username: str
     smtp_password: str = field(repr=False, default="")  # never printed with the settings
     smtp_tls: str = "starttls"  # "starttls" | "ssl" | "none"
+    ai: "AISettings" = field(default_factory=lambda: AISettings())
 
     @property
     def is_production(self) -> bool:
@@ -208,12 +211,53 @@ def build_settings() -> Settings:
         rl_reset_request_ip=_policies("reset_request_ip"),
         rl_reset_request_account=_policies("reset_request_account"),
         rl_reset_confirm_ip=_policies("reset_confirm_ip"),
+        rl_ai_user=_policies("ai_user"),
         open_registration_slug=_open_registration_slug(environment),
         open_registration_name=os.getenv("OPENCAMPUS_OPEN_REGISTRATION_NAME", "OpenCampus Community").strip()
         or "OpenCampus Community",
         frontend_url=_frontend_url(environment),
         password_reset_ttl=_int("OPENCAMPUS_PASSWORD_RESET_TTL_SECONDS", 30 * 60),
         **_email(environment),
+        ai=_ai(),
+    )
+
+
+@dataclass(frozen=True)
+class AISettings:
+    """AI assistant configuration (M6). provider "none" (the default) keeps
+    every AI feature off: the API answers 503 ai_unavailable, it never
+    produces a substitute answer. Credentials are read by the provider SDK
+    from its own environment variables (ANTHROPIC_API_KEY, ...), never here."""
+
+    provider: str = "none"  # "none" | "anthropic"
+    model: str = "claude-opus-5-5"
+    effort: str = "medium"  # low | medium | high | xhigh | max
+    max_output_tokens: int = 16000
+    timeout_seconds: int = 120
+    refusal_fallbacks: bool = True  # Claude API server-side fallback on a policy refusal
+
+    @property
+    def enabled(self) -> bool:
+        return self.provider != "none"
+
+
+def _ai() -> AISettings:
+    provider = os.getenv("OPENCAMPUS_AI_PROVIDER", "none").strip().lower() or "none"
+    if provider not in ("none", "anthropic"):
+        raise ConfigError("OPENCAMPUS_AI_PROVIDER must be 'none' or 'anthropic'")
+    effort = os.getenv("OPENCAMPUS_AI_EFFORT", "medium").strip().lower()
+    if effort not in ("low", "medium", "high", "xhigh", "max"):
+        raise ConfigError("OPENCAMPUS_AI_EFFORT must be low, medium, high, xhigh or max")
+    model = os.getenv("OPENCAMPUS_AI_MODEL", "claude-opus-5-5").strip()
+    if not re.fullmatch(r"[a-z0-9][a-z0-9.\-]{1,63}", model):
+        raise ConfigError("OPENCAMPUS_AI_MODEL is not a valid model id")
+    return AISettings(
+        provider=provider,
+        model=model,
+        effort=effort,
+        max_output_tokens=_int("OPENCAMPUS_AI_MAX_OUTPUT_TOKENS", 16000),
+        timeout_seconds=_int("OPENCAMPUS_AI_TIMEOUT_SECONDS", 120),
+        refusal_fallbacks=_bool("OPENCAMPUS_AI_REFUSAL_FALLBACKS", True),
     )
 
 

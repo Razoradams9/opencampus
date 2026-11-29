@@ -6,6 +6,7 @@ import {
   Library,
   Megaphone,
   ShieldCheck,
+  Sparkles,
   LogOut,
   X,
 } from "lucide-react";
@@ -32,6 +33,7 @@ const PAGES: PageItem[] = [
   { label: "Learning", icon: Library, to: "/learning" },
   { label: "Assignments", icon: ClipboardList, to: "/assignments" },
   { label: "Announcements", icon: Megaphone, to: "/announcements" },
+  { label: "Assistant", icon: Sparkles, to: "/assistant" },
 ];
 
 // Only offered to college admins (the backend enforces it regardless).

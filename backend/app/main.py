@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import academic, admin, auth, health, institutions, invitations, platform
+from app.api import academic, admin, ai, auth, health, institutions, invitations, platform
 from app.core.config import get_settings
 from app.core.errors import ApiError, api_error_handler
 
@@ -28,6 +28,7 @@ def create_app() -> FastAPI:
     app.include_router(platform.router, prefix="/api")
     app.include_router(academic.router, prefix="/api")
     app.include_router(admin.router, prefix="/api")
+    app.include_router(ai.router, prefix="/api")
     app.include_router(invitations.router, prefix="/api")
     return app
 
