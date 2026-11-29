@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  CalendarDays,
   CalendarRange,
   ClipboardList,
   Compass,
@@ -33,6 +34,7 @@ const PAGES: PageItem[] = [
   { label: "Home", icon: Home, to: "/" },
   { label: "Academics", icon: BookOpen, to: "/academics" },
   { label: "Timetable", icon: CalendarRange, to: "/timetable" },
+  { label: "Calendar", icon: CalendarDays, to: "/calendar" },
   { label: "Learning", icon: Library, to: "/learning" },
   { label: "Assignments", icon: ClipboardList, to: "/assignments" },
   { label: "Announcements", icon: Megaphone, to: "/announcements" },

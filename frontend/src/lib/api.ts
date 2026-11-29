@@ -22,6 +22,8 @@ export interface RequestOptions {
   body?: unknown;
   headers?: Record<string, string>;
   signal?: AbortSignal;
+  /** "text" returns the raw body (e.g. an .ics download). */
+  responseType?: "json" | "text";
 }
 
 /** JSON request. Cookies are sent (needed for the refresh endpoint). */
@@ -67,6 +69,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     throw new ApiError(message, response.status, code);
   }
   if (response.status === 204) return undefined as T;
+  if (options.responseType === "text") return (await response.text()) as T;
   return (await response.json()) as T;
 }
 

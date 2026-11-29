@@ -95,3 +95,53 @@ Top-bar bell: a dot (not a counter) when unread exist; polls the count every 60 
 - Polling, not live push (60 s worst-case latency for the dot).
 - Background dispatch runs in the API process; a crash between commit and dispatch is recovered by the next sweep (≤60 s), not instantly.
 - Reminder window is fixed at 24 h.
+
+## M7.3 — Academic calendar and integrations
+
+### What the calendar contains
+Derived on read from existing records; nothing is copied, so it cannot drift.
+
+| Kind | Source | Who sees it |
+|---|---|---|
+| `class` | timetable sessions (cancelled ones kept, marked) | students: sessions of courses they're actively enrolled in for that year/period; faculty: sessions they teach; admins: whole institution |
+| `deadline` | `due_at` of **published** assignments | students: enrolled course, once `available_from` has passed; faculty: subjects they teach; admins: all |
+| `announcement` | **important/urgent** published announcements, as all-day items on their local publication date | same audience rules as the announcements feed |
+
+Each source record produces exactly one event with UID `{kind}-{id}@opencampus`; the service keys events by UID, so nothing is duplicated across sources, refreshes or exports.
+
+### Timezones
+Ranges are given as dates and interpreted as local midnight-to-midnight in the institution's timezone (built from wall-clock dates, so DST weeks are 167/169 h, not shifted). API times are UTC (`Z`); every response names the institution `timezone`, and the UI renders times in it.
+
+### API (`/api/calendar`)
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/events` | `start`, `end` (dates, end exclusive, ≤366 days), `kinds` (comma list), `subject_id`, `course_id`, `scope=personal\|institution` (institution: admins only, 403 otherwise) |
+| GET | `/export.ics` | same filters; authenticated; `Cache-Control: no-store`; rate-limited (`calendar_export`) |
+| GET | `/feed` | subscription status (hint = last 4 chars, last fetched) |
+| POST | `/feed` | create/rotate token; returned **once**; rate-limited (`calendar_token`) |
+| DELETE | `/feed` | revoke |
+| GET | `/feed/{token}.ics` | public read-only feed, −30 to +180 days; rate-limited per token (`calendar_feed`) |
+
+### ICS output (RFC 5545, hand-written, validated in tests with the `icalendar` parser)
+UTC `DTSTART/DTEND`; all-day notices as `VALUE=DATE`; `X-WR-TIMEZONE`, `X-WR-CALNAME`, `REFRESH-INTERVAL:PT1H`; stable UID; `SEQUENCE` = seconds since 2020 of the record's last update (fits 32-bit clients; two edits in the same second share a value, `LAST-MODIFIED` still differs); `STATUS:CANCELLED` for cancelled classes; 75-octet folding and TEXT escaping.
+
+### Subscription tokens — security and privacy
+- Token: `ocf_` + 256 random bits (`secrets.token_urlsafe(32)`). Never derived from a user or membership id.
+- Stored as SHA-256 only (`calendar_feeds.token_hash`); the plaintext exists only in the one creation response.
+- One active token per member per institution (partial unique index). Rotation revokes the previous token; revocation is a timestamp (no DELETE grant, history kept).
+- RLS: members read/update only their own rows. The public endpoint sets a transaction-local `app.feed_token_hash`; a row is visible only if its hash matches, so the secret is required to find it.
+- The feed runs with the owner's **current** permissions: withdrawal, suspension or role changes apply on the next fetch. Unknown, revoked or suspended → identical 404.
+- **Privacy implication:** anyone holding the URL can read that member's schedule (class times, rooms, teachers, deadline titles) without signing in, and calendar apps may keep copies and fetch from their own servers. The UI says this and recommends rotating if the link is shared. Responses send `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex`.
+
+### Integrations actually supported
+- `.ics` download (any calendar app that imports iCalendar).
+- Read-only subscription URL (Google Calendar "From URL", Apple Calendar, Outlook "Subscribe from web" can consume it; refresh timing is controlled by those apps, often hours).
+- **Not implemented:** two-way Google Calendar / Microsoft Outlook sync, OAuth, push. `app/calendar/sync.py` defines a `CalendarSyncProvider` protocol with an empty registry as the extension point only.
+
+### Frontend
+`/calendar`: month grid, week columns and agenda (phones get agenda/week only), type indicators distinguished by colour and shape (circle/diamond/square), course/subject/type filters, an event details panel linking to the source page, `.ics` export of the visible range, and subscription link management.
+
+### Limitations
+- Notices only for important/urgent announcements (normal ones would flood the grid).
+- Week view lists events per day, not an hourly grid.
+- Feed window fixed at −30/+180 days; no per-feed filters persisted.
