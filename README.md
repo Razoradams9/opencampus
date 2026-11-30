@@ -20,6 +20,7 @@ Open-source, multi-tenant academic platform. **Current milestone: M4 — Courses
   search with cited sources, and a rule-based study plan. AI answers need a
   provider (see below); search and the study plan work without one. Security design: [`docs/security.md`](docs/security.md);
 academic architecture, schema and API: [`docs/academic.md`](docs/academic.md).
+University ERP target architecture and roadmap (proposed, not yet implemented): [`docs/architecture/`](docs/architecture/university-erp-vision.md).
 
 ## Quick start (Windows)
 
